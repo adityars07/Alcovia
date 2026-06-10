@@ -1,0 +1,98 @@
+{
+  "name": "Alcovia Session Notification",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "alcovia-session",
+        "responseMode": "onReceived",
+        "responseData": "allEntries",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 300],
+      "webhookId": "alcovia-session"
+    },
+    {
+      "parameters": {
+        "functionCode": "// ============================================================\n// Idempotency Check\n// ============================================================\n// Deduplicate by sessionId to ensure each successful focus\n// session triggers a notification exactly once.\n// Uses workflow static data as an in-memory set of processed IDs.\n\nconst items = $input.all();\nconst staticData = $getWorkflowStaticData('global');\n\nif (!staticData.processedSessionIds) {\n  staticData.processedSessionIds = [];\n}\n\nconst results = [];\n\nfor (const item of items) {\n  const sessionId = item.json.sessionId;\n  \n  if (!sessionId) {\n    console.log('No sessionId found, skipping');\n    continue;\n  }\n  \n  if (staticData.processedSessionIds.includes(sessionId)) {\n    console.log(`Session ${sessionId} already processed, skipping (idempotency)`);\n    continue;\n  }\n  \n  // Mark as processed\n  staticData.processedSessionIds.push(sessionId);\n  \n  // Keep only last 1000 to prevent memory issues\n  if (staticData.processedSessionIds.length > 1000) {\n    staticData.processedSessionIds = staticData.processedSessionIds.slice(-500);\n  }\n  \n  results.push(item);\n}\n\nreturn results;"
+      },
+      "id": "dedup-check",
+      "name": "Dedup by SessionId",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [470, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "// ============================================================\n// Format Notification Message\n// ============================================================\n\nconst items = $input.all();\nconst results = [];\n\nfor (const item of items) {\n  const { sessionId, studentId, duration, coinsEarned, streak, todayTotal, message } = item.json;\n  \n  results.push({\n    json: {\n      sessionId,\n      studentId,\n      notificationType: 'whatsapp',\n      message: message || `🎉 Great job! Streak: ${streak} days, +${coinsEarned} coins! Today: ${todayTotal} min focused.`,\n      payload: {\n        sessionId,\n        studentId,\n        duration,\n        coinsEarned,\n        streak,\n        todayTotal,\n        sentAt: new Date().toISOString()\n      }\n    }\n  });\n}\n\nreturn results;"
+      },
+      "id": "format-message",
+      "name": "Format Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [690, 300]
+    },
+    {
+      "parameters": {
+        "url": "http://localhost:3001/api/n8n-sink",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "send-notification",
+      "name": "Send to Mock Sink",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [910, 300]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Dedup by SessionId",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dedup by SessionId": {
+      "main": [
+        [
+          {
+            "node": "Format Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Message": {
+      "main": [
+        [
+          {
+            "node": "Send to Mock Sink",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2024-01-01T00:00:00.000Z",
+  "versionId": "1"
+}
