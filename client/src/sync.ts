@@ -8,7 +8,10 @@ import { Storage } from './storage';
 import { HLC } from './hlc';
 import { SyncRequest, SyncResponse, Operation, NotificationLog, StudentStats } from './types';
 
-const SERVER_URL = 'http://localhost:3001';
+const SERVER_URL =
+  typeof window !== 'undefined' && window.location.hostname !== 'localhost'
+    ? '' // relative URL — same origin on Vercel
+    : 'http://localhost:3001';
 
 export type SyncStatus = 'idle' | 'syncing' | 'offline' | 'error';
 

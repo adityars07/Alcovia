@@ -2,6 +2,8 @@
 
 An offline-first study app with multi-device sync, built for the Alcovia Full Stack Engineering Intern assignment.
 
+**Live Demo**: [alcovia-plum.vercel.app](https://alcovia-plum.vercel.app)
+
 ## Features
 
 ### Feature A: Focus Sessions
@@ -63,6 +65,17 @@ npx expo start --web
 ```
 
 Client runs at `http://localhost:8081`.
+
+### Deploying to Vercel
+
+The app is configured for Vercel deployment out of the box:
+
+1. Push the repo to GitHub
+2. Import the repo in [Vercel](https://vercel.com)
+3. Vercel auto-detects `vercel.json` — no manual config needed
+4. The client is built as a static Expo web export, and the Express API runs as serverless functions
+
+> **Note**: The Vercel deployment uses in-memory storage (serverless functions are stateless). Data resets on cold starts. For persistent data, use local development with `npm run dev`.
 
 ### 3. Open Two Devices
 
@@ -149,6 +162,7 @@ The server automatically falls back to its own mock notification sink at `/api/n
 
 - **Client**: React Native (Expo), TypeScript, IndexedDB (via `idb`)
 - **Server**: Express, TypeScript, in-memory store + JSON persistence
+- **Deployment**: Vercel (static export + serverless API functions)
 - **Sync**: Custom operation log + Hybrid Logical Clocks
 - **Automation**: n8n workflow (webhook → dedup → notification)
 
@@ -168,15 +182,24 @@ The server automatically falls back to its own mock notification sink at `/api/n
 │       ├── syllabus.ts    # Hardcoded syllabus data
 │       ├── screens/       # Home, Focus, Syllabus screens
 │       └── components/    # DevPanel
-├── server/                # Express backend
+├── server/                # Express backend (local dev)
 │   └── src/
 │       ├── index.ts       # Server entry with endpoints
 │       ├── hlc.ts         # Server-side HLC
-│       ├── store.ts       # In-memory store + persistence
+│       ├── store.ts       # In-memory store + JSON persistence
 │       ├── sync.ts        # Sync logic
 │       ├── rewards.ts     # Idempotent reward processing
 │       ├── n8n.ts         # n8n webhook integration
 │       └── types.ts       # TypeScript types
+├── api/                   # Vercel serverless API functions
+│   ├── _lib/              # Shared logic (store, hlc, sync, etc.)
+│   ├── sync.ts            # POST /api/sync
+│   ├── state.ts           # GET  /api/state?studentId=X
+│   ├── health.ts          # GET  /api/health
+│   ├── notifications.ts   # GET  /api/notifications
+│   ├── n8n-sink.ts        # POST /api/n8n-sink
+│   └── reset.ts           # POST /api/reset
+├── vercel.json            # Vercel deployment config
 ├── n8n-workflow.json      # Importable n8n workflow
 ├── DECISIONS.md           # Design decisions
 └── README.md              # This file

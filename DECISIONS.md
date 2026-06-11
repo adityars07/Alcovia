@@ -154,3 +154,43 @@ The client computes rewards optimistically (for instant feedback) by materializi
 3. **Server data loss**: If the server's JSON file is corrupted or lost, all server-side idempotency tracking is reset. Clients would need to re-sync everything, and previously-sent notifications might fire again. Mitigation: use a proper database in production.
 
 4. **n8n static data reset**: If the n8n workflow's static data is cleared (e.g., workflow re-import), the dedup set is lost. However, the backend's `notifiedSessionIds` still prevents the webhook from firing, so this is a defense-in-depth scenario only.
+
+---
+
+## Deployment: Vercel Serverless
+
+### Why Vercel?
+
+The assignment requires a live deployment. Vercel was chosen because:
+- Free tier supports both static hosting and serverless functions
+- Native TypeScript support in serverless functions (no build step needed)
+- Auto-deploys on every push to GitHub
+
+### Architecture on Vercel
+
+The app is split into two deployment targets:
+
+| Component | Local Dev | Vercel |
+|-----------|-----------|--------|
+| **Client** | `expo start --web` (Metro dev server) | Static export via `expo export --platform web` |
+| **Server** | Express with `app.listen()` + JSON file persistence | Serverless functions (`api/*.ts`) with in-memory store |
+
+### Key Decision: In-Memory Store for Serverless
+
+Vercel serverless functions have a **read-only filesystem** — we can't use the JSON file persistence that works locally. Options considered:
+
+| Option | Pros | Cons |
+|--------|------|------|
+| **In-memory store (chosen)** | Zero setup, same logic | State resets on cold starts |
+| External DB (e.g., Vercel KV, Supabase) | Persistent state | Extra dependency, setup complexity |
+| Vercel Edge Config | Fast reads | Not designed for frequent writes |
+
+**Decision:** In-memory store. The app is offline-first — the client's IndexedDB is the real source of truth. The server only needs to persist state long enough for a sync round-trip between devices. For the demo, a warm serverless instance keeps state for ~10-15 minutes, which is sufficient.
+
+### Dynamic API URL
+
+The client's `SERVER_URL` is configured to be:
+- `http://localhost:3001` when running locally
+- Relative URL (empty string, same origin) when deployed to Vercel
+
+This avoids hardcoding the Vercel domain and works across preview and production deployments.
